@@ -1,4 +1,4 @@
-# Offical MCP Server for Cisco Identity Services Engine (ISE)
+# Official MCP Server for Cisco Identity Services Engine (ISE)
 
 A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that exposes Cisco ISE API operations as agent-callable tools over Streamable HTTP.
 
