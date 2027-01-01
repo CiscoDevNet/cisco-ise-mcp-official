@@ -51,13 +51,15 @@ uv sync
 
 **Without Docker:**
 ```bash
-uv run server.py
+uv run --env-file .env server.py
 ```
 
 **With Docker:**
 ```bash
 docker compose up
 ```
+
+Docker Compose loads `.env` through the service's `env_file` setting.
 
 **Development mode with debug:**
 ```bash
@@ -90,6 +92,10 @@ The server will be available at `http://localhost:5000`
 | `HOST` | Address the MCP server binds to | `0.0.0.0` | No |
 | `PORT` | Port the MCP server listens on | `5000` | No |
 | `DEBUG_MCP` | Set to `true` for DEBUG-level logs; otherwise INFO | `false` | No |
+| `LOG_FILE` | Optional audit file written alongside stderr. The parent directory must already exist and be writable. In Docker, use a path on a mounted volume. Restrict access to the directory because logs may contain sensitive ISE details. | — | No |
+| `LOG_FILE_FORMAT` | `jsonl` (one JSON object per line) or `text` (plain text without ANSI colors). Existing files are appended to. Use a new `LOG_FILE` path when switching formats. | `jsonl` | No |
+| `LOG_FILE_MAX_BYTES` | Rotation threshold in bytes (positive integer). | `10485760` (10 MiB) | No |
+| `LOG_FILE_BACKUP_COUNT` | Number of rotated files to retain (positive integer). | `5` | No |
 
 The server authenticates to ISE with one of three credential types: the
 per-user `X-ISE-Authorization` header, a client certificate (`ISE_CLIENT_CERT` /
