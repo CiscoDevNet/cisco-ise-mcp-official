@@ -506,7 +506,9 @@ class TestBaseToolHandlerTransientErrors:
 class TestMain:
     """Unit tests for server.main."""
 
-    def test_main_success(self):
+    @pytest.mark.parametrize("log_file", ["", "  ", "audit.jsonl"])
+    def test_main_success(self, monkeypatch, log_file):
+        monkeypatch.setenv("LOG_FILE", log_file)
         with patch("server.ise_mcp_server") as mock_server, patch(
             "server.logger"
         ) as mock_logger:
@@ -517,12 +519,15 @@ class TestMain:
             exit_code = main()
 
             mock_logger.info.assert_called_with("Starting ISE MCP Server...")
-            mock_server.run.assert_called_once_with(
-                transport="streamable-http",
-                host="0.0.0.0",
-                port=5000,
-                show_banner=False,
-            )
+            expected = {
+                "transport": "streamable-http",
+                "host": "0.0.0.0",
+                "port": 5000,
+                "show_banner": False,
+            }
+            if log_file.strip():
+                expected["uvicorn_config"] = {"log_config": None}
+            mock_server.run.assert_called_once_with(**expected)
             assert exit_code == 0
 
     def test_main_exception(self):

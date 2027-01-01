@@ -593,7 +593,17 @@ async def ise_search_authentication_rules(
 def main():
     try:
         logger.info("Starting ISE MCP Server...")
-        ise_mcp_server.run(transport="streamable-http", host=HOST, port=PORT, show_banner=False)
+        logging_options = {}
+        if os.getenv("LOG_FILE", "").strip():
+            # Keep the application handlers so they receive Uvicorn records.
+            logging_options["uvicorn_config"] = {"log_config": None}
+        ise_mcp_server.run(
+            transport="streamable-http",
+            host=HOST,
+            port=PORT,
+            show_banner=False,
+            **logging_options,
+        )
     except Exception as e:
         logger.exception("Error starting ISE MCP Server", error=str(e))
         return 1

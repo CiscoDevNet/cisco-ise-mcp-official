@@ -95,7 +95,9 @@ def setup_logging() -> None:
         structlog.processors.format_exc_info,
     ]
 
-    def text_formatter(colors: bool) -> structlog.stdlib.ProcessorFormatter:
+    def text_formatter(
+        colors: bool, bare_foreign: bool
+    ) -> structlog.stdlib.ProcessorFormatter:
         renderer = structlog.dev.ConsoleRenderer(colors=colors)
 
         def render_text(logger, method_name, event_dict):
@@ -103,21 +105,24 @@ def setup_logging() -> None:
             event_dict = structlog.stdlib.ProcessorFormatter.remove_processors_meta(
                 logger, method_name, event_dict
             )
-            if not from_structlog:
+            if bare_foreign and not from_structlog:
                 return str(event_dict["event"])
             return renderer(logger, method_name, event_dict)
 
         return structlog.stdlib.ProcessorFormatter(
             foreign_pre_chain=shared_processors,
             processors=[render_text],
-            keep_exc_info=True,
-            keep_stack_info=True,
+            keep_exc_info=bare_foreign,
+            keep_stack_info=bare_foreign,
         )
 
     console_handler = logging.StreamHandler()
-    console_handler.setFormatter(text_formatter(colors=_resolve_use_colors()))
+    console_handler.setFormatter(
+        text_formatter(colors=_resolve_use_colors(), bare_foreign=True)
+    )
     handlers: list[logging.Handler] = [console_handler]
 
+    file_handler = None
     log_file = os.environ.get("LOG_FILE", "").strip()
     if log_file:
         file_format = os.environ.get("LOG_FILE_FORMAT", "jsonl").strip().lower()
@@ -125,11 +130,14 @@ def setup_logging() -> None:
             raise ValueError("LOG_FILE_FORMAT must be 'jsonl' or 'text'")
         max_bytes = _positive_int_env("LOG_FILE_MAX_BYTES", _FILE_MAX_BYTES)
         backup_count = _positive_int_env("LOG_FILE_BACKUP_COUNT", _FILE_BACKUP_COUNT)
+        # FastMCP configures its own handlers at import time.
+        import fastmcp  # noqa: F401
+
         file_handler = RotatingFileHandler(
             log_file, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
         )
         if file_format == "text":
-            file_handler.setFormatter(text_formatter(colors=False))
+            file_handler.setFormatter(text_formatter(colors=False, bare_foreign=False))
         else:
             file_handler.setFormatter(
                 structlog.stdlib.ProcessorFormatter(
@@ -154,10 +162,14 @@ def setup_logging() -> None:
     )
 
     root = logging.getLogger()
+    fastmcp_logger = logging.getLogger("fastmcp")
     root.handlers.clear()
     for old_handler in _managed_handlers:
+        fastmcp_logger.removeHandler(old_handler)
         old_handler.close()
     root.handlers.extend(handlers)
+    if file_handler is not None and not fastmcp_logger.propagate:
+        fastmcp_logger.addHandler(file_handler)
     _managed_handlers[:] = handlers
     root.setLevel(logging.WARNING)
 
@@ -170,6 +182,7 @@ def setup_logging() -> None:
         "resources",
         "models",
         "shared_libs",
+        "uvicorn",
     ):
         logging.getLogger(prefix).setLevel(level)
     logging.getLogger(APP_LOGGER_NAME).setLevel(level)
